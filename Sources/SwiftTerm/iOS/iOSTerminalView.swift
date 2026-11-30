@@ -704,7 +704,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
             shift: false,
             meta: false,
             control: terminalAccessory?.controlModifier ?? controlModifier ?? false)
-        terminalAccessory?.controlModifier = false
+        terminalAccessory?.controlUsed()
         controlModifier = false
         return encodedFlags
     }
@@ -1891,7 +1891,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
             sendKittyTextInput(textToInsert, applyModifiers: applyModifiers)
         } else if applyModifiers && (terminalAccessory?.controlModifier ?? controlModifier ?? false) {
             self.send(applyControlToEventCharacters(textToInsert))
-            terminalAccessory?.controlModifier = false
+            terminalAccessory?.controlUsed()
             controlModifier = false
         } else if applyModifiers && metaModifier {
             self.send([0x1b])
@@ -2235,7 +2235,7 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
         let controlActive = applyModifiers && (terminalAccessory?.controlModifier ?? controlModifier ?? false)
         let metaActive = applyModifiers && metaModifier
         if controlActive {
-            terminalAccessory?.controlModifier = false
+            terminalAccessory?.controlUsed()
             controlModifier = false
         }
         if metaActive {

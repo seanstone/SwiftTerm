@@ -26,8 +26,39 @@ public class TerminalAccessory: UIInputView, UIInputViewAudioFeedback {
     /// This tracks whether the "control" button is turned on or not
     public var controlModifier: Bool = false {
         didSet {
-            controlButton?.isSelected = controlModifier
+            showControlState()
         }
+    }
+
+    /// Set by tapping the control button twice in quick succession, as shift
+    /// is locked on the system keyboard: control then stays on for every key
+    /// until the button is tapped again. (A program that wants Ctrl-C twice
+    /// in quick succession, such as Claude Code to exit, would otherwise need
+    /// four taps in that time.)
+    public private(set) var controlLocked: Bool = false {
+        didSet {
+            showControlState()
+        }
+    }
+
+    /// Two taps closer than this lock control.
+    public var controlLockInterval: TimeInterval = 0.4
+    var lastControlTap: TimeInterval = 0
+
+    /// Called by the terminal view once a key has used the control modifier:
+    /// it goes off, unless it is locked.
+    func controlUsed() {
+        if !controlLocked {
+            controlModifier = false
+        }
+    }
+
+    func showControlState() {
+        guard let b = controlButton else { return }
+        b.isSelected = controlModifier
+        b.layer.borderWidth = controlLocked ? 2 : 0
+        b.layer.borderColor = (terminalView?.buttonColor ?? UIColor.label).cgColor
+        b.accessibilityValue = controlLocked ? "locked" : (controlModifier ? "on" : "off")
     }
     
     var touchButton: UIButton!
@@ -94,7 +125,16 @@ public class TerminalAccessory: UIInputView, UIInputViewAudioFeedback {
     @objc
     func ctrl (_ sender: UIButton)
     {
-        controlModifier.toggle()
+        let now = ProcessInfo.processInfo.systemUptime
+        if controlLocked {
+            controlLocked = false
+            controlModifier = false
+        } else if controlModifier && now - lastControlTap < controlLockInterval {
+            controlLocked = true
+        } else {
+            controlModifier.toggle()
+        }
+        lastControlTap = now
     }
 
     // Controls the timer for auto-repeat
@@ -200,12 +240,14 @@ public class TerminalAccessory: UIInputView, UIInputViewAudioFeedback {
             let controlButton = makeButton("", #selector(ctrl), icon: "control", isNormal: false)
             leftViews.append(controlButton)
             self.controlButton = controlButton
+            showControlState()
             leftViews.append(makeButton("", #selector(tab), icon: "arrow.right.to.line.compact"))
         } else {
             leftViews.append(makeButton ("esc", #selector(esc), isNormal: false))
             let controlButton = makeButton ("ctrl", #selector(ctrl), isNormal: false)
             leftViews.append(controlButton)
             self.controlButton = controlButton
+            showControlState()
             leftViews.append(makeButton("", #selector(tab), icon: "arrow.right.to.line.compact", isNormal: false))
             //leftViews.append(makeButton ("tab", #selector(tab)))
         }
