@@ -2563,6 +2563,20 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
             super.pressesBegan(presses, with: event)
             return
         }
+        // Ctrl-Space is iPadOS's key for switching input methods on a hardware
+        // keyboard. Taken here as NUL and not passed on, it switched only from an
+        // input method that catches it first (Bopomofo to English) and never
+        // back. It goes to the system now; NUL is still Ctrl-@ (Ctrl-Shift-2),
+        // which is what a terminal reads Ctrl-Space as anyway.
+        if presses.contains(where: { press in
+            guard let key = press.key else { return false }
+            let mods = key.modifierFlags.intersection([.shift, .control, .alternate, .command])
+            return key.keyCode == .keyboardSpacebar && mods == .control
+        }) {
+            pendingKittyKeyEvent = nil
+            super.pressesBegan(presses, with: event)
+            return
+        }
         if !kittyFlags.isEmpty {
             pendingKittyKeyEvent = nil
         }

@@ -1978,7 +1978,9 @@ extension TerminalView {
                 value = 0x1b
             case "^", "6":
                 value = 0x1e
-            case " ":
+            case " ", "@", "2":
+                // (Ctrl-@ and Ctrl-2 are NUL as in other terminals: on iOS
+                // Ctrl-Space is passed to the system to switch input methods.)
                 value = 0
             default:
                 return []
