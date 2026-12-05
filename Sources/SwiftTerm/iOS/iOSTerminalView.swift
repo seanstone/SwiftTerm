@@ -274,6 +274,9 @@ open class TerminalView: UIScrollView, UITextInputTraits, UIKeyInput, UIScrollVi
 
     var _markedTextStyle: [NSAttributedString.Key: Any]?
 
+    /// Shows the text an input method is composing (updateMarkedTextDisplay).
+    var markedTextLabel: UILabel?
+
     // Used for the keyboard long-press gesture that works as a cursor
     var lastFloatingCursorLocation: CGPoint?
     

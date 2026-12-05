@@ -126,6 +126,81 @@ extension TerminalView: UITextInput {
         inputDelegate?.textDidChange(self)
         inputDelegate?.selectionDidChange(self)
         uitiLog("endTextInputEdit \(textInputStateDescription())")
+        updateMarkedTextDisplay()
+    }
+
+    /// The text an input method is composing — its marked text: Bopomofo before
+    /// it becomes characters, kana before conversion — shown over the cursor
+    /// until it is committed. The terminal is sent the characters only when the
+    /// composition ends, and a view that implements UITextInput itself has to
+    /// draw its own marked text (iOS draws it only in its own text views): with
+    /// a hardware keyboard, where no keyboard on screen shows the composition,
+    /// nothing at all was seen while composing.
+    func updateMarkedTextDisplay() {
+        guard let marked = _markedTextRange, !marked.isEmpty,
+              let text = text(in: marked), !text.isEmpty else {
+            markedTextLabel?.removeFromSuperview()
+            markedTextLabel = nil
+            return
+        }
+        let label: UILabel
+        if let l = markedTextLabel {
+            label = l
+        } else {
+            label = UILabel()
+            label.isUserInteractionEnabled = false
+            label.layer.zPosition = 10
+            markedTextLabel = label
+        }
+        if label.superview !== self {
+            addSubview(label)
+        }
+        let fg = nativeForegroundColor
+        var bg = nativeBackgroundColor
+        var alpha: CGFloat = 0
+        bg.getRed(nil, green: nil, blue: nil, alpha: &alpha)
+        if alpha == 0 {
+            bg = layer.backgroundColor.map { UIColor(cgColor: $0) } ?? UIColor.black
+        }
+        let shown = NSMutableAttributedString(string: text, attributes: [
+            .font: font,
+            .foregroundColor: fg,
+            .underlineStyle: NSUnderlineStyle.single.rawValue,
+            .underlineColor: fg,
+        ])
+        // The part the input method has selected (a segment being converted):
+        // underlined more heavily and shaded. Offsets are UTF-16, as
+        // NSAttributedString's are.
+        let base = marked.startPosition.offset
+        let a = max(_selectedTextRange.startPosition.offset, base) - base
+        let b = min(_selectedTextRange.endPosition.offset, marked.endPosition.offset) - base
+        if b > a {
+            shown.addAttributes([.underlineStyle: NSUnderlineStyle.thick.rawValue,
+                                 .backgroundColor: fg.withAlphaComponent(0.25)],
+                                range: NSRange(location: a, length: b - a))
+        }
+        label.attributedText = shown
+        label.backgroundColor = bg
+        var size = label.sizeThatFits(CGSize(width: CGFloat.greatestFiniteMagnitude, height: cellDimension.height))
+        size.height = max(size.height, cellDimension.height)
+        size.width = max(size.width, cellDimension.width)
+        var origin = caretView?.frame.origin ?? CGPoint.zero
+        if origin.x + size.width > bounds.width {
+            origin.x = max(0, bounds.width - size.width)
+        }
+        label.frame = CGRect(origin: origin, size: size)
+    }
+
+    /// Where the cursor is, for the input method's candidate window: the
+    /// composition while there is one, the caret otherwise.
+    var textInputCaretFrame: CGRect {
+        if let label = markedTextLabel, label.superview === self {
+            return label.frame
+        }
+        if let caret = caretView?.frame, caret.width > 0 {
+            return caret
+        }
+        return bounds
     }
 
     public func text(in range: UITextRange) -> String? {
@@ -361,11 +436,11 @@ extension TerminalView: UITextInput {
     }
             
     public func firstRect(for range: UITextRange) -> CGRect {
-        return bounds
+        return textInputCaretFrame
     }
     
     public func caretRect(for position: UITextPosition) -> CGRect {
-        return bounds
+        return textInputCaretFrame
     }
     
     public func selectionRects(for range: UITextRange) -> [UITextSelectionRect] {
