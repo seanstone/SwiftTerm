@@ -152,10 +152,17 @@ class KeyboardView: UIView {
         }
     }
     public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-            super.traitCollectionDidChange(previousTraitCollection)
-
-        terminalView?.setupKeyboardButtonColors()
-        buildUI()
+        super.traitCollectionDidChange(previousTraitCollection)
+        // brew-ios: on the main thread only (see TerminalAccessory.traitCollectionDidChange)
+        if Thread.isMainThread {
+            terminalView?.setupKeyboardButtonColors()
+            buildUI()
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                self?.terminalView?.setupKeyboardButtonColors()
+                self?.buildUI()
+            }
+        }
     }
 }
 #endif

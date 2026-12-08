@@ -348,9 +348,17 @@ public class TerminalAccessory: UIInputView, UIInputViewAudioFeedback {
     }
     
     public override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-            super.traitCollectionDidChange(previousTraitCollection)
-return
-        setupUI()
+        super.traitCollectionDidChange(previousTraitCollection)
+        // brew-ios: this can arrive off the main thread. A program hosted in the app commits
+        // Core Animation transactions on its own thread, and a commit lays out whatever is
+        // pending in the whole app, this bar included; building views there raises
+        // NSInternalInconsistencyException ("UI changes are not supported off the main
+        // thread"), which ended the hosted program. So the rebuild is the main thread's.
+        if Thread.isMainThread {
+            setupUI()
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.setupUI() }
+        }
     }
 
     var _useSmall: Bool {

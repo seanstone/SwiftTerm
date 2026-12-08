@@ -109,9 +109,13 @@ class DoubleButton: UIControl {
     }
     
     override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
-            super.traitCollectionDidChange(previousTraitCollection)
-
-        setColors ()
+        super.traitCollectionDidChange(previousTraitCollection)
+        // brew-ios: on the main thread only (see TerminalAccessory.traitCollectionDidChange)
+        if Thread.isMainThread {
+            setColors ()
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.setColors () }
+        }
     }
     
     func resetLocation ()
